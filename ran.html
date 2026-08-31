@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#000000" />
+  <title>Рандомайзер</title>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #1c1c1e;
+      --key: #2c2c2e;
+      --key-active: #3a3a3c;
+      --button: #5a5a5c;
+      --button-active: #6d6d70;
+      --text: #f5f5f7;
+      --secondary: #8e8e93;
+      --accent: #0a84ff;
+      --danger: #ff453a;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "SF Pro Display",
+        "SF Pro Text",
+        "Segoe UI",
+        sans-serif;
+    }
+
+    body {
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+
+    .app {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        0
+        max(18px, env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 8px 34px;
+    }
+
+    .icon-button {
+      width: 48px;
+      height: 48px;
+      border: 0;
+      border-radius: 15px;
+      background: #303033;
+      color: #d1d1d6;
+      font-size: 29px;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .icon-button:active {
+      transform: scale(0.94);
+      background: #48484a;
+    }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 20px;
+    }
+
+    .result-wrap {
+      min-height: 135px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 28px 20px;
+    }
+
+    .result {
+      font-size: clamp(48px, 16vw, 88px);
+      font-weight: 500;
+      letter-spacing: -2px;
+      text-align: center;
+      word-break: break-word;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    .result.empty {
+      color: transparent;
+    }
+
+    .result.animate {
+      transform: scale(1.12);
+    }
+
+    .range {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      max-width: 430px;
+      width: 100%;
+      margin: 0 auto 26px;
+      padding: 0 45px;
+    }
+
+    .field {
+      border: 0;
+      padding: 8px 4px;
+      background: transparent;
+      color: var(--text);
+      text-align: center;
+      cursor: pointer;
+      border-radius: 14px;
+      transition: background 0.15s ease;
+    }
+
+    .field.active {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .field-label {
+      display: block;
+      color: var(--text);
+      font-size: clamp(27px, 8vw, 42px);
+      font-weight: 400;
+      letter-spacing: -1px;
+      margin-bottom: 2px;
+    }
+
+    .field-value {
+      display: block;
+      min-height: 55px;
+      font-size: clamp(50px, 14vw, 70px);
+      line-height: 1;
+      font-weight: 300;
+      letter-spacing: -2px;
+    }
+
+    .keypad-panel {
+      background: var(--panel);
+      border-radius: 31px 31px 0 0;
+      padding: 33px 34px 16px;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 17px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .key {
+      height: 86px;
+      border: 0;
+      border-radius: 17px;
+      background: var(--key);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 45px;
+      font-weight: 300;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.1s ease;
+    }
+
+    .key:active {
+      transform: scale(0.96);
+      background: var(--key-active);
+    }
+
+    .key.empty-key {
+      background: transparent;
+      font-size: 58px;
+    }
+
+    .key.empty-key:active {
+      background: transparent;
+    }
+
+    .backspace {
+      font-size: 37px;
+      font-weight: 400;
+    }
+
+    .generate {
+      display: block;
+      width: min(100%, 520px);
+      height: 89px;
+      margin: 17px auto 0;
+      border: 0;
+      border-radius: 17px;
+      background: var(--button);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 37px;
+      font-weight: 400;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.1s ease, opacity 0.1s ease;
+    }
+
+    .generate:active {
+      transform: scale(0.98);
+      background: var(--button-active);
+    }
+
+    .generate:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .error {
+      height: 24px;
+      margin: 8px auto 0;
+      color: var(--danger);
+      font-size: 15px;
+      text-align: center;
+    }
+
+    @media (max-height: 720px) {
+      .topbar {
+        padding-top: 0;
+      }
+
+      .result-wrap {
+        min-height: 80px;
+        padding-bottom: 5px;
+      }
+
+      .range {
+        margin-bottom: 14px;
+      }
+
+      .keypad-panel {
+        padding-top: 22px;
+      }
+
+      .key {
+        height: 69px;
+        font-size: 38px;
+      }
+
+      .generate {
+        height: 70px;
+        font-size: 31px;
+      }
+    }
+
+    @media (min-width: 600px) {
+      .app {
+        max-width: 560px;
+        margin: 0 auto;
+      }
+
+      .keypad-panel {
+        border-radius: 31px;
+        margin: 0 12px 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+<header class="topbar">
+  <button
+    class="icon-button"
+    id="favoriteButton"
+    type="button"
+    aria-label="Избранное"
+    title="Избранное"
+    onclick="window.open('https://github.com/binalexme', '_blank', 'noopener,noreferrer');"
+  >
+    ☆
+  </button>
+</header>
+
+    <section class="content">
+      <div class="result-wrap">
+        <div id="result" class="result empty" aria-live="polite">0</div>
+      </div>
+
+      <div class="range">
+        <button class="field active" type="button" data-field="min">
+          <span class="field-label">min</span>
+          <span class="field-value" id="minValue">0</span>
+        </button>
+
+        <button class="field" type="button" data-field="max">
+          <span class="field-label">max</span>
+          <span class="field-value" id="maxValue">1</span>
+        </button>
+      </div>
+
+      <div class="error" id="errorMessage"></div>
+    </section>
+
+    <section class="keypad-panel" aria-label="Цифровая клавиатура">
+      <div class="keypad">
+        <button class="key" type="button" data-number="7">7</button>
+        <button class="key" type="button" data-number="8">8</button>
+        <button class="key" type="button" data-number="9">9</button>
+
+        <button class="key" type="button" data-number="4">4</button>
+        <button class="key" type="button" data-number="5">5</button>
+        <button class="key" type="button" data-number="6">6</button>
+
+        <button class="key" type="button" data-number="1">1</button>
+        <button class="key" type="button" data-number="2">2</button>
+        <button class="key" type="button" data-number="3">3</button>
+
+        <button
+          class="key empty-key"
+          id="minusButton"
+          type="button"
+          aria-label="Минус"
+        >
+          ›
+        </button>
+
+        <button class="key" type="button" data-number="0">0</button>
+
+        <button
+          class="key backspace"
+          id="backspaceButton"
+          type="button"
+          aria-label="Удалить символ"
+        >
+          ⌫
+        </button>
+      </div>
+
+      <button class="generate" id="generateButton" type="button">
+        Generate
+      </button>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      min: "0",
+      max: "1",
+      activeField: "min",
+      favorite: false
+    };
+
+    const minValue = document.getElementById("minValue");
+    const maxValue = document.getElementById("maxValue");
+    const result = document.getElementById("result");
+    const errorMessage = document.getElementById("errorMessage");
+    const favoriteButton = document.getElementById("favoriteButton");
+
+    const fields = {
+      min: document.querySelector('[data-field="min"]'),
+      max: document.querySelector('[data-field="max"]')
+    };
+
+    function render() {
+      minValue.textContent = state.min || "0";
+      maxValue.textContent = state.max || "0";
+
+      fields.min.classList.toggle("active", state.activeField === "min");
+      fields.max.classList.toggle("active", state.activeField === "max");
+    }
+
+    function setError(message = "") {
+      errorMessage.textContent = message;
+    }
+
+    function selectField(field) {
+      state.activeField = field;
+      setError();
+      render();
+    }
+
+    function addDigit(digit) {
+      const field = state.activeField;
+      let value = state[field];
+
+      if (value === "0") {
+        value = "";
+      }
+
+      if (value.length >= 9) return;
+
+      state[field] = value + digit;
+      setError();
+      render();
+    }
+
+    function backspace() {
+      const field = state.activeField;
+
+      state[field] = state[field].slice(0, -1);
+
+      if (state[field] === "") {
+        state[field] = "0";
+      }
+
+      setError();
+      render();
+    }
+
+    function switchField() {
+      state.activeField = state.activeField === "min" ? "max" : "min";
+      setError();
+      render();
+    }
+
+    function randomInteger(min, max) {
+      const range = max - min + 1;
+
+      if (window.crypto?.getRandomValues && range > 0) {
+        const maxUint32 = 0x100000000;
+        const limit = maxUint32 - (maxUint32 % range);
+
+        let value;
+        do {
+          value = window.crypto.getRandomValues(new Uint32Array(1))[0];
+        } while (value >= limit);
+
+        return min + (value % range);
+      }
+
+      return Math.floor(Math.random() * range) + min;
+    }
+
+    function generate() {
+      const min = Number.parseInt(state.min, 10);
+      const max = Number.parseInt(state.max, 10);
+
+      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
+        setError("Введите корректные целые числа");
+        return;
+      }
+
+      if (min > max) {
+        setError("min не может быть больше max");
+        return;
+      }
+
+      const number = randomInteger(min, max);
+
+      result.textContent = number;
+      result.classList.remove("empty", "animate");
+
+      requestAnimationFrame(() => {
+        result.classList.add("animate");
+      });
+
+      setTimeout(() => {
+        result.classList.remove("animate");
+      }, 180);
+
+      setError();
+    }
+
+    document.querySelectorAll("[data-number]").forEach((button) => {
+      button.addEventListener("click", () => addDigit(button.dataset.number));
+    });
+
+    document.querySelectorAll("[data-field]").forEach((field) => {
+      field.addEventListener("click", () => selectField(field.dataset.field));
+    });
+
+    document.getElementById("backspaceButton").addEventListener("click", backspace);
+    document.getElementById("minusButton").addEventListener("click", switchField);
+    document.getElementById("generateButton").addEventListener("click", generate);
+
+    favoriteButton.addEventListener("click", () => {
+      state.favorite = !state.favorite;
+      favoriteButton.textContent = state.favorite ? "★" : "☆";
+      favoriteButton.style.color = state.favorite ? "#ffd60a" : "#d1d1d6";
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (/^\d$/.test(event.key)) {
+        addDigit(event.key);
+        return;
+      }
+
+      if (event.key === "Backspace") {
+        backspace();
+        return;
+      }
+
+      if (event.key === "Enter") {
+        generate();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        event.preventDefault();
+        switchField();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
