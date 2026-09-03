@@ -21,6 +21,7 @@
       --secondary: #8e8e93;
       --accent: #0a84ff;
       --danger: #ff453a;
+      --success: #30d158;
       --radius: 20px;
     }
 
@@ -362,6 +363,8 @@
   </main>
 
   <script>
+    const STORAGE_KEY = "randomizer_state_v2";
+
     const state = {
       min: "0",
       max: "1",
@@ -374,11 +377,38 @@
     const result = document.getElementById("result");
     const errorMessage = document.getElementById("errorMessage");
     const favoriteButton = document.getElementById("favoriteButton");
+    const generateButton = document.getElementById("generateButton");
 
     const fields = {
       min: document.querySelector('[data-field="min"]'),
       max: document.querySelector('[data-field="max"]')
     };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.min !== undefined) state.min = parsed.min;
+          if (parsed.max !== undefined) state.max = parsed.max;
+          if (parsed.favorite !== undefined) state.favorite = parsed.favorite;
+        }
+      } catch (e) {
+        console.warn("Failed to load state:", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          min: state.min,
+          max: state.max,
+          favorite: state.favorite
+        }));
+      } catch (e) {
+        console.warn("Failed to save state:", e);
+      }
+    }
 
     function render() {
       minValue.textContent = state.min || "0";
@@ -386,6 +416,19 @@
 
       fields.min.classList.toggle("active", state.activeField === "min");
       fields.max.classList.toggle("active", state.activeField === "max");
+
+      favoriteButton.textContent = state.favorite ? "★" : "☆";
+      favoriteButton.style.color = state.favorite ? "#ffd60a" : "#d1d1d6";
+
+      const min = parseInt(state.min, 10);
+      const max = parseInt(state.max, 10);
+      generateButton.disabled = !(
+        !isNaN(min) && 
+        !isNaN(max) && 
+        Number.isSafeInteger(min) && 
+        Number.isSafeInteger(max) && 
+        min <= max
+      );
     }
 
     function setError(message = "") {
@@ -408,14 +451,16 @@
 
       if (value.length >= 9) return;
 
+      if (!/^\d$/.test(digit)) return;
+
       state[field] = value + digit;
       setError();
+      saveState();
       render();
     }
 
     function backspace() {
       const field = state.activeField;
-
       state[field] = state[field].slice(0, -1);
 
       if (state[field] === "") {
@@ -423,6 +468,7 @@
       }
 
       setError();
+      saveState();
       render();
     }
 
@@ -435,35 +481,65 @@
     function randomInteger(min, max) {
       const range = max - min + 1;
 
-      if (window.crypto?.getRandomValues && range > 0) {
-        const maxUint32 = 0x100000000;
-        const limit = maxUint32 - (maxUint32 % range);
+      if (range <= 0) {
+        return min;
+      }
 
-        let value;
-        do {
-          value = window.crypto.getRandomValues(new Uint32Array(1))[0];
-        } while (value >= limit);
-
-        return min + (value % range);
+      if (window.crypto?.getRandomValues) {
+        const maxRange = 0x100000000;
+        
+        if (range <= maxRange) {
+          const limit = maxRange - (maxRange % range);
+          let value;
+          do {
+            value = window.crypto.getRandomValues(new Uint32Array(1))[0];
+          } while (value >= limit);
+          return min + (value % range);
+        } else {
+          const randomBuffer = new Uint32Array(2);
+          window.crypto.getRandomValues(randomBuffer);
+          const combined = (randomBuffer[0] * 0x100000000) + randomBuffer[1];
+          return min + Math.floor((combined / 0x10000000000000000) * range);
+        }
       }
 
       return Math.floor(Math.random() * range) + min;
     }
 
-    function generate() {
-      const min = Number.parseInt(state.min, 10);
-      const max = Number.parseInt(state.max, 10);
+    function validateInputs() {
+      const min = parseInt(state.min, 10);
+      const max = parseInt(state.max, 10);
 
-      if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) {
-        setError("Введите корректные целые числа");
-        return;
+      if (state.min === "" || state.max === "") {
+        setError("Введите числа");
+        return false;
+      }
+
+      if (!Number.isSafeInteger(min)) {
+        setError("min — некорректное число");
+        return false;
+      }
+
+      if (!Number.isSafeInteger(max)) {
+        setError("max — некорректное число");
+        return false;
       }
 
       if (min > max) {
         setError("min не может быть больше max");
+        return false;
+      }
+
+      return true;
+    }
+
+    function generate() {
+      if (!validateInputs()) {
         return;
       }
 
+      const min = parseInt(state.min, 10);
+      const max = parseInt(state.max, 10);
       const number = randomInteger(min, max);
 
       result.textContent = number;
@@ -494,23 +570,26 @@
 
     favoriteButton.addEventListener("click", () => {
       state.favorite = !state.favorite;
-      favoriteButton.textContent = state.favorite ? "★" : "☆";
-      favoriteButton.style.color = state.favorite ? "#ffd60a" : "#d1d1d6";
+      saveState();
+      render();
     });
 
     document.addEventListener("keydown", (event) => {
       if (/^\d$/.test(event.key)) {
         addDigit(event.key);
+        event.preventDefault();
         return;
       }
 
       if (event.key === "Backspace") {
         backspace();
+        event.preventDefault();
         return;
       }
 
       if (event.key === "Enter") {
         generate();
+        event.preventDefault();
         return;
       }
 
@@ -520,6 +599,7 @@
       }
     });
 
+    loadState();
     render();
   </script>
 </body>
